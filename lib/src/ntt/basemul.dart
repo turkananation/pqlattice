@@ -23,16 +23,12 @@ import 'ntt_reduce.dart';
 /// | ---- | ------ | ---------- |
 /// | ML-KEM `q=3329` | [mlKemMulBarrett] | exhaustive over 3329² products |
 /// | FN-DSA `q=12289` | [fnDsaReduceK27] | exhaustive over 12289² products |
-/// | ML-DSA `q=8380417` | two 32-bit-word REDCs | `REDC(REDC(a·b)·R²) = a·b` |
+/// | ML-DSA `q=8380417` | constant `prod % q` | same residue; measured faster on AOT |
 ///
 /// Results are canonical residues, bit-identical to the previous
 /// `ModQ.reduceBarrett` / `%` path.
 final class Basemul {
   Basemul._();
-
-  /// `R² mod q` for ML-DSA (`R = 2^32`), mirroring
-  /// [MontgomeryParams.forQ]`(8380417).r2`.
-  static const int _mlDsaR2 = 2365951;
 
   /// Pair-basemul twiddles in `int16` lanes. Values are the FIPS 203 gammas,
   /// all in `[0, q)`, so the narrowing copy is exact.
@@ -109,16 +105,18 @@ final class Basemul {
       return;
     }
     if (q == 8380417 && n == 256) {
-      // Plain-domain product via two 32-bit-word REDCs:
-      // REDC(a·b) = a·b·R⁻¹; REDC((a·b·R⁻¹)·R²) = a·b. Both products stay
-      // below q² < 2^46, so the single 64-bit-limb REDC bound holds.
+      // Constant-modulus remainder. Same residue as two REDCs
+      // (REDC(REDC(a·b)·R²) = a·b) for a, b in [0, q). Measured faster
+      // than the two-REDC form on VM AOT (`reduce` benchmark suite:
+      // `mlDsaPointwiseMod` vs `mlDsaPointwiseDoubleRedc`). pqcrypto's
+      // `mlDsaMulMod` still uses the two-REDC form; the residue is
+      // identical.
       if (d is Int32List && a is Int32List && b is Int32List) {
         _pointwiseMlDsa(d, a, b);
         return;
       }
       for (var i = 0; i < n; i++) {
-        final t = mlDsaRedc(a[i] * b[i]);
-        d[i] = mlDsaRedc(t * _mlDsaR2);
+        d[i] = (a[i] * b[i]) % q;
       }
       return;
     }
@@ -315,11 +313,11 @@ final class Basemul {
     }
   }
 
-  /// Two REDCs, plain residue. [a] and [b] are in `[0, q)`.
+  /// Plain residue via constant-modulus remainder. [a] and [b] are in `[0, q)`.
   static void _pointwiseMlDsa(Int32List d, Int32List a, Int32List b) {
+    const q = 8380417;
     for (var i = 0; i < 256; i++) {
-      final t = mlDsaRedc(a[i] * b[i]);
-      d[i] = mlDsaRedc(t * _mlDsaR2);
+      d[i] = (a[i] * b[i]) % q;
     }
   }
 

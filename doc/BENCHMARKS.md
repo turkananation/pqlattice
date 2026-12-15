@@ -177,11 +177,17 @@ Not all combinations are meaningful (e.g. `reference` mode with Montgomery is co
 |-------|------|------------------|
 | `ntt` | `test/benchmarks/ntt_benchmarks.dart` | Forward / inverse / forward+inverse, allocating + in-place, plain + Montgomery, all 4 profiles |
 | `basemul` | `test/benchmarks/basemul_benchmarks.dart` | Pointwise (ML-DSA/FN-DSA) and mlKemPairs (ML-KEM), allocating + in-place, plain + Montgomery |
-| `reduce` | `test/benchmarks/reduce_benchmarks.dart` | `reduceBarrett` vs `reducePercent` vs `montMul` vs `montReduce`, per modulus |
+| `reduce` | `test/benchmarks/reduce_benchmarks.dart` | `reduceBarrett` vs `reducePercent` vs `montMul` vs `montReduce`, per modulus; ML-DSA pointwise recipe A/B (`mlDsaPointwiseMod` vs `mlDsaPointwiseDoubleRedc`) |
 | `pipeline` | `test/benchmarks/pipeline_benchmarks.dart` | Full NTT→basemul→invNTT, allocating + in-place, plain + Montgomery, all 4 profiles |
 | `simd` | `test/benchmarks/simd_parity_benchmarks.dart` | Split-pass `Int32x4` NTT vs scalar kernel on identical staged lanes, per profile and direction (speed only — parity is the test suite's job) |
 | `polyvec` | `test/benchmarks/polyvec_benchmarks.dart` | PolyVec construct/clone/indexing, PolyMat construct/at/setAt, forwardVec, all 4 profiles + toy rings |
 | `schoolbook` | `test/benchmarks/schoolbook_benchmarks.dart` | Negacyclic schoolbook product (L0 oracle), toy rings (n=4/8/16) and FIPS profiles at full size |
+
+Standalone probes are not wired into `benchmarks_all.dart`:
+`test/benchmarks/inplace_mont_bench.dart` (allocating vs in-place NTT and
+Barrett vs Montgomery pipelines, all four profiles) and
+`tool/bench/simd_review_repro.dart` (one-shot split-pass SIMD review; not a
+correctness gate).
 
 ### 7.4 CI posture
 
