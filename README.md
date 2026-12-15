@@ -6,7 +6,7 @@ NTT-domain products, with **acceleration on by default** (Barrett, optimized NTT
 
 ## Project signals
 
-[![Dart SDK](https://img.shields.io/badge/Dart-%5E3.13.0-0175c2?style=for-the-badge&logo=dart&logoColor=white)](pubspec.yaml)
+[![Dart SDK](https://img.shields.io/badge/Dart-%5E3.15.0--0-0175c2?style=for-the-badge&logo=dart&logoColor=white)](pubspec.yaml)
 [![license](https://img.shields.io/badge/license-MIT-2ea043?style=for-the-badge)](LICENSE)
 [![runtime](https://img.shields.io/badge/runtime-pure%20Dart%20%7C%20optional%20SIMD-0175c2?style=for-the-badge&logo=dart&logoColor=white)](pubspec.yaml)
 [![claim boundary](https://img.shields.io/badge/CMVP%20%2F%20FIPS%20140-not%20validated-bf8700?style=for-the-badge)](doc/CLAIM_BOUNDARY.md)
