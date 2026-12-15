@@ -1,6 +1,6 @@
 # Modular Reduction (Barrett, Montgomery, Lazy Bounds)
 
-Last updated: 2026-10-27
+Last updated: 2026-12-15
 
 Single source of truth for **how** `pqlattice` reduces modulo \(q\), what
 parameters mean, and how that interacts with **interop**.
@@ -77,6 +77,11 @@ Presets live in `BarrettParams.forQ` / profile helpers:
 5. **Interop:** If `pqcrypto` uses a specific Barrett width or correction
    pattern for ML-KEM, port that pattern rather than a “better” but divergent
    recipe when Path B substitution is the goal.
+6. **Web (`dart2js`):** bit operations are 32-bit there, so a recipe whose
+   intermediate exceeds 32 bits takes an exact web form guarded by the
+   compile-time `kWebBitOps` flag. The VM/AOT/wasm path stays division-free:
+   do not introduce a `%`/`~/` into it to make the web branch simpler.
+   See [VM_COMPILER_BOUNDARY.md](VM_COMPILER_BOUNDARY.md) §4.1.
 
 ### 3.4 What interop means for Barrett
 
@@ -120,6 +125,10 @@ against the identity `fromMont(toMont(a)) ≡ a` and
    `q`.
 4. Same interop rule as Barrett: final observable residues match the locked
    path.
+5. **Web (`dart2js`):** use exact power-of-two division for `R = 2^16` and the
+   16-bit-limb REDC for `R = 2^32` (`lib/src/mod/redc32.dart`). Inputs must
+   stay below 2^53; `q * R - 1` is not representable there and is outside the
+   web contract.
 
 ### 4.4 When to use Barrett vs Montgomery
 
@@ -183,6 +192,7 @@ See [TESTING.md](TESTING.md) L1. Minimum:
 - Random and edge parity vs `%` / reference for each ready `q`.
 - Montgomery roundtrip identity.
 - No default path using incomplete Montgomery scaffold.
+- `dart2js` parity via `dart test -p node` for every shipped ring (CI job).
 
 ---
 

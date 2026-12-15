@@ -35,20 +35,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `lib/src/ntt/ntt_reduce.dart`: shared, exhaustively-certified reduction
   recipes (`mlKemMulBarrett`, `mlDsaRedc`, `fnDsaReduceK27`) consumed by all
   three kernel tiers, so a rewrite cannot drift from the certified residues.
+- `Int32x4 *` ML-KEM pair basemul kernel (`BasemulSimdInt32x4`), reachable
+  only through `KernelMode.simd`. It measured **0.40×** vs the typed scalar
+  kernel on `3.15.0-210.0.dev` AOT, so it is not on the default path.
 
 ### Changed
 
-- **ML-DSA `pointwise` and packed `scaleInto` use constant-modulus
-  remainder.** Same canonical residue as the two-REDC product; measured
-  faster on VM AOT (`mlDsaPointwiseMod` vs `mlDsaPointwiseDoubleRedc` in
-  the `reduce` benchmark suite). NTT butterflies stay on REDC.
+- **Minimum SDK is `^3.15.0-0`** (Dart 3.15 dev channel) so the package can
+  reference `Int32x4 operator *`. CI runs the `dev` channel and a
+  Node/dart2js job.
+- **Correct integer arithmetic on `dart2js`.** JavaScript bit operations are
+  32-bit, so recipes whose intermediates exceed 32 bits take exact web forms
+  behind a compile-time flag: ML-KEM Barrett and Montgomery use exact
+  power-of-two division, FN-DSA k=27 uses the `%` reference, and ML-DSA REDC
+  runs in 16-bit limbs. The VM/AOT/wasm paths are unchanged and stay
+  division-free (no secret-dependent division is introduced). A
+  `dart test -p node` CI job enforces web parity.
 - **Basemul hot loops specialize on packed lanes.** `pointwise` and
   `mlKemPairs` call an `Int16List` or `Int32List` callee when the
   polynomials are packed. The reduction recipes are unchanged. A plain
   `List<int>` still runs the same recipe.
 - **`NttEngine` reuses one scratch workspace** across forward and inverse
   calls instead of allocating staged lanes on every transform.
-- **Hot NTT reductions no longer divide.** ML-KEM Barrett uses a sign mask
+- **Hot reductions no longer divide.** ML-KEM Barrett uses a sign mask
   (`r` lands in `[-70, q)`), FN-DSA k=27 uses one mask subtraction, and
   ML-DSA REDC uses one mask subtraction. Residues match `%` on the
   certified bounds.
