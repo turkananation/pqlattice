@@ -8,8 +8,10 @@ import '../mod/montgomery_params.dart';
 import '../poly/poly.dart';
 import '../poly/poly_vec.dart';
 import '../ring/ring_params.dart';
+import '../simd/basemul_simd_int32x4.dart';
 import '../simd/ntt_simd_int32x4.dart';
 import '../simd/ntt_workspace.dart';
+import '../simd/simd_capability.dart';
 import 'basemul.dart';
 import 'ntt_mont.dart';
 import 'ntt_params.dart';
@@ -154,6 +156,13 @@ final class NttEngine {
       return;
     }
     if (ring.q == 3329 && ring.n == 256) {
+      // Forced SIMD only: the 4-lane product kernel is parity-tested but has
+      // not cleared the measured adoption gate for the default path.
+      if (resolveKernelMode(mode) == KernelMode.simd &&
+          SimdCapability.supportsInt32x4) {
+        BasemulSimdInt32x4.mlKemPairsInPlace(dest, aHat, bHat);
+        return;
+      }
       Basemul.mlKemPairsInPlace(dest, aHat, bHat);
     } else {
       Basemul.pointwiseInPlace(dest, aHat, bHat, ring);

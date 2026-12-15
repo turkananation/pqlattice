@@ -1,6 +1,6 @@
 # VM & Compiler Boundary
 
-Last updated: 2026-10-27
+Last updated: 2026-12-15
 
 This document records **what pure-Dart code in `pqlattice` can guarantee** and
 **what only the Dart VM / compilers can change**. It is factual posture for
@@ -58,6 +58,33 @@ does not intrinsify SIMD well under AOT, or runs on the web.
   implementations stay within safe `int` range for the chosen \(q\).
 - Optional named helpers (`freeze`, `csubq`, centered reps) live in `ModQ` /
   poly ops—not a separate heavyweight numeric tower.
+
+### 4.1 Web integer model (`dart2js`)
+
+`dart2js` performs bit operations on **32-bit** integers; the VM, AOT and
+`dart2wasm` use 64-bit operations. Code that shifts a value wider than 32 bits
+therefore cannot be shared blindly across backends.
+
+`pqlattice` selects exact recipes at compile time with `kWebBitOps`
+(`lib/src/platform/int_platform.dart`, backed by `dart.library.js_util`, which
+is true only on the JavaScript compilers):
+
+| Recipe | VM / AOT / wasm | `dart2js` |
+| ------ | --------------- | --------- |
+| ML-KEM Barrett | multiply-shift | exact power-of-two division |
+| FN-DSA k=27 | multiply-shift | `%` reference |
+| ML-DSA REDC | single-limb 32-bit-word REDC | 16-bit-limb REDC (`lib/src/mod/redc32.dart`) |
+| Montgomery `R = 2^16` | shift | exact power-of-two division |
+| Montgomery `R = 2^32` | shift | 16-bit-limb REDC |
+| `_csubq` / `_caddq` sign masks | sign shift | unchanged (mask is exact in 32-bit) |
+
+The VM path is unchanged and remains division-free: no secret-dependent
+division is introduced (the KyberSlash class). The web path may use `%` / `~/`;
+JavaScript engines are not constant-time, and no constant-time claim is made
+for them ([SECURITY_POSTURE.md](SECURITY_POSTURE.md)).
+
+Web parity is enforced by the `web` CI job (`dart test -p node`).
+`dart2wasm` uses 64-bit integers and takes the VM path.
 
 ---
 

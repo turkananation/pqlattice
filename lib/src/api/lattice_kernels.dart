@@ -27,8 +27,8 @@ final class LatticeKernels {
     if (m == KernelMode.reference || m == KernelMode.optimizedScalar) {
       return false;
     }
-    if (m == KernelMode.simd) return true;
-    // accelerated
+    // Same backend fact as [preferSimdNtt]: dart2js emulates Int32x4 too
+    // slowly, so no mode selects it there.
     return simdEnabled;
   }
 
@@ -68,8 +68,9 @@ final class LatticeKernels {
     final n = ring.n;
     if (q == 3329 && n == 256) return true; // ML-KEM: 2.31× fwd / 2.05× inv
     if (q == 8380417 && n == 256) return true; // ML-DSA: 2.12× / 1.87×
-    if (q == 12289 && (n == 512 || n == 1024))
+    if (q == 12289 && (n == 512 || n == 1024)) {
       return true; // FN-DSA: 1.51×–1.58×
+    }
     return false;
   }
 

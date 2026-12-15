@@ -15,6 +15,8 @@ import 'poly.dart';
 final class PolyOps {
   PolyOps._();
 
+  static const int _mlDsaR2 = 2365951;
+
   static void addInto(Poly dest, Poly a, Poly b) {
     _sameRing(dest, a, b);
     final q = dest.q;
@@ -107,7 +109,7 @@ final class PolyOps {
   /// Scale: \(dest_i = (k \cdot a_i) \bmod q\).
   ///
   /// Packed lanes use the profile product (ML-KEM Barrett, FN-DSA k=27,
-  /// ML-DSA constant remainder). [k] is reduced once. Each `a_i` must already be in
+  /// ML-DSA double REDC). [k] is reduced once. Each `a_i` must already be in
   /// `[0, q)`. A plain [List] uses [ModQ.mul], which accepts unreduced inputs.
   static void scaleInto(Poly dest, Poly a, int k) {
     if (dest.n != a.n || dest.q != a.q) {
@@ -131,7 +133,8 @@ final class PolyOps {
     }
     if (d is Int32List && x is Int32List && q == 8380417) {
       for (var i = 0; i < d.length; i++) {
-        d[i] = (x[i] * k0) % q;
+        final t = mlDsaRedc(x[i] * k0);
+        d[i] = mlDsaRedc(t * _mlDsaR2);
       }
       return;
     }

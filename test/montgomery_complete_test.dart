@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:pqlattice/pqlattice.dart';
+import 'package:pqlattice/src/platform/int_platform.dart';
 import 'package:test/test.dart';
 
 /// Complete Montgomery acceleration test suite.
@@ -32,7 +33,9 @@ void main() {
       });
 
       test('q=$q toMont/fromMont round-trip boundary values', () {
-        final cases = <int>[0, 1, q - 1, q, q + 1, bound - 1];
+        // q*R-1 exceeds 2^53 on dart2js and is not an exactly
+        // representable input there.
+        final cases = <int>[0, 1, q - 1, q, q + 1, if (!kWebBitOps) bound - 1];
         for (final a in cases) {
           final m = ModQ.toMont(a, params);
           expect(
@@ -89,6 +92,11 @@ void main() {
         // montReduce(a) = a * R⁻¹ mod q, NOT a mod q.
         // For a = bound - 1 = q*R - 1: montReduce = (q*R-1)*R⁻¹ mod q = (-R⁻¹) mod q = q - R⁻¹ mod q
         expect(ModQ.montReduce(0, params), 0);
+        if (kWebBitOps) {
+          // q*R-1 is above 2^53 and cannot be represented exactly on
+          // dart2js; the web contract covers inputs below 2^53 only.
+          return;
+        }
         final rInv = ModQ.fromMont(1, params); // R⁻¹ mod q = fromMont(1)
         expect(ModQ.montReduce(bound - 1, params), (q - rInv) % q);
       });

@@ -11,7 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        dart: ['stable']
+        # The package constraint is ^3.15.0-0 until Dart 3.15.0 is stable.
+        # Add 'stable' back to the matrix when it resolves.
+        dart: ['dev']
     steps:
       - uses: actions/checkout@v4
 
@@ -34,3 +36,21 @@ jobs:
 
       - name: Verify constants
         run: dart run tool/verify_constants.dart
+
+  # dart2js performs bit operations on 32-bit integers. The reduction
+  # recipes take exact web forms; this job keeps the web target honest.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Dart SDK
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: dev
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Run tests on dart2js (Node)
+        run: dart test -p node

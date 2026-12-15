@@ -1,6 +1,6 @@
 # Testing Strategy
 
-Last updated: 2026-10-27
+Last updated: 2026-12-15
 
 This document is the **correctness contract** for `pqlattice`. Agents and
 reviewers must treat the oracle hierarchy and merge gates as binding.
@@ -23,6 +23,10 @@ Related: [AGENTS.md](../AGENTS.md), [INTEROP_AND_FIPS_RULE.md](INTEROP_AND_FIPS_
    must fail the test—not soft-skip production claims.
 5. **This package does not own full-scheme KATs.** Those live in `pqcrypto`.
    We own **math-layer** properties and optional intermediate-value locks.
+6. **Backend parity is correctness.** `dart2js` performs bit operations on
+   32-bit integers, so the same suite runs under `dart test -p node`. A
+   residue that differs only on the web is a bug, not a platform quirk
+   ([VM_COMPILER_BOUNDARY.md](VM_COMPILER_BOUNDARY.md) §4.1).
 
 ---
 
@@ -34,7 +38,8 @@ Related: [AGENTS.md](../AGENTS.md), [INTEROP_AND_FIPS_RULE.md](INTEROP_AND_FIPS_
 | **L1 — Field reduce** | Barrett / Montgomery / freeze vs reference `mod q` | Every accelerated reduce must match L1 on random + edge coeffs | `test/barrett_*.dart`, `mod_q_test.dart`, `mod_strategy_test.dart` |
 | **L2 — NTT roundtrip** | `iNTT(NTT(a)) ≡ a` (canonical residues) for each profile | Twiddles + invN + scaling correct | `test/ntt_roundtrip_test.dart`, profile NTT tests |
 | **L3 — NTT × basemul vs schoolbook** | Domain mul then inverse equals schoolbook product | End-to-end ring mul for that profile | `test/ring_mul_test.dart`, profile tests |
-| **L4 — SIMD parity** | Split-pass `Int32x4` kernel ≡ typed scalar on random, adversarial, and engine-level vectors | Required before treating SIMD as capable | `test/simd_ntt_parity_test.dart` |
+| **L4 — SIMD parity** | Split-pass `Int32x4` kernel ≡ typed scalar on random, adversarial, and engine-level vectors | Required before treating SIMD as capable | `test/simd_ntt_parity_test.dart`, `test/basemul_simd_mul_test.dart` |
+| **L4b — Web backend parity** | The same suites compiled by `dart2js` and run on Node | 32-bit bit-operation recipes are exact | CI `web` job (`dart test -p node`) |
 | **L5 — Intermediate lock** | Vectors / poly ops match `pqcrypto` (or published ref) on named fixtures | Required before Path B substitution | `test/` or `tool/` fixtures, clearly labeled |
 | **L6 — Scheme KAT / interop** | Full ML-KEM / ML-DSA / FN-DSA bytes | **`pqcrypto` only** — not a `pqlattice` merge gate |
 
@@ -92,6 +97,10 @@ the default in examples without a warning.
   same `KernelMode` contract.
 - Run under **AOT** when making speed claims; CI at least JIT + one AOT job
   when available.
+- `Int32x4 *` kernels (`basemul_simd_mul_test.dart`) must be parity-tested on
+  every backend before they may run; they stay off the default path until
+  they clear the measured adoption gate (currently 0.40×, see
+  [SIMD.md](SIMD.md) §4.5).
 
 ### Coeff storage
 
@@ -111,6 +120,7 @@ A PR that touches math **must not merge** unless:
 [ ] If NTT/tables touched: ntt_roundtrip + that profile’s NTT test green
 [ ] If basemul shape touched: ring_mul / mlkem pairs regression green
 [ ] If SIMD touched: simd_ntt_parity green (bit-exact, all four profiles)
+[ ] If integer arithmetic touched: dart test -p node green (dart2js)
 [ ] No new “FIPS validated” / scheme-KAT claims in docs
 [ ] CHANGELOG note if public behavior or default kernel changed
 ```

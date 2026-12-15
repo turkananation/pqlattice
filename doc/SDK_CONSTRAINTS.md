@@ -14,16 +14,23 @@ Related: [SDK_SIMD_TRACKING.md](SDK_SIMD_TRACKING.md), [SIMD.md](SIMD.md),
 
 ```yaml
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.15.0-0
 ```
+
+The lower bound is the first 3.15 dev SDK: the package references
+`Int32x4 operator *` (`@Since("3.15")`) in the forced-SIMD basemul kernel.
+This constraint resolves on 3.15 dev/beta/stable SDKs; it does **not**
+resolve on 3.14 or earlier. CI runs the `dev` channel. Drop the prerelease
+suffix (`^3.15.0`) once Dart 3.15.0 is stable.
 
 Adjust only with CI proof on the new lower/upper bound. Prefer **raising**
 minimum when adopting APIs that do not exist on older SDKs—not silent
 runtime crashes.
 
-The shipped SIMD kernel deliberately uses only the long-standing `Int32x4`
-surface (`+`, `-`, `>>`, `&`, four-argument constructor), so `^3.13.0` is
-still accurate even though the measurement host runs 3.14.0.
+The shipped SIMD NTT kernel deliberately uses only the long-standing
+`Int32x4` surface (`+`, `-`, `>>`, `&`, four-argument constructor). The new
+`Int32x4 *` surface is confined to the forced-SIMD basemul kernel, which is
+not on the default path (see the feature matrix).
 
 ---
 
@@ -34,9 +41,9 @@ still accurate even though the measurement host runs 3.14.0.
 | `Int32x4` `+` `-` `&` `\|` `^` `~` unary `-` | Long-standing | **Used** — combine pass |
 | `Int32x4` `<<` `>>` | Long-standing; `>>` is arithmetic (sign-propagating) | **Used** — `>> 31` builds the branchless negate mask |
 | `Int32x4.min/max/andNot/equal/allTrue/anyTrue` | Long-standing | Available; not needed |
-| `Int32x4 >>>` (logical shift) | **3.14.0** | Not used — would force an `sdk:` bump for no gain |
-| `Int32x4.splat` | **3.14.0** | **Not used** — `Int32x4(q, q, q, q)` gives identical codegen and keeps `^3.13.0` |
-| **`Int32x4 operator *`** | **3.15.0 main only**; no VM graph intrinsic yet (#59816, #64170) | Not used. Lane-wise 32-bit wrap cannot carry ML-DSA `q² ≈ 2^46`, so it is a future **basemul** lever, not an NTT one |
+| `Int32x4 >>>` (logical shift) | **3.14.0** | Not used — no measured gain |
+| `Int32x4.splat` | **3.14.0** | **Not used** — `Int32x4(q, q, q, q)` gives identical codegen |
+| **`Int32x4 operator *`** | 3.15.0 dev SDKs (verified `3.15.0-210.0.dev`); not in a stable release; no VM graph intrinsic yet (#59816, #64170) | Used only in the forced-SIMD ML-KEM pair kernel; measured **0.40×** vs scalar AOT, so it is not on the default path |
 | Relaxed SIMD / Wasm extras | #64216, open | No native default dependency |
 
 Exact version numbers for `>>>` and `splat` were confirmed against the
@@ -79,17 +86,17 @@ not complicate the native default path.
 
 | Job | Purpose |
 |-----|---------|
-| Analyze + test on **min SDK** | No accidental use of newer APIs |
-| Test on **current stable** | Forward health |
-| Optional AOT bench on stable | Perf signals |
+| Analyze + test on **dev SDK** | The constraint is `^3.15.0-0` until 3.15 is stable |
+| Test on **dart2js / Node** | Web integer model parity (`kWebBitOps` recipes) |
+| Optional AOT bench on dev | Perf signals |
 
 ---
 
 ## 5. Agent rule
 
 ```text
-[ ] Do not call Int32x4 * until SDK_SIMD_TRACKING snapshot says it has a
-    shipped stable release AND a VM graph intrinsic
+[ ] Int32x4 * only behind an explicit KernelMode.simd + backend gate until
+    it has a stable release and a VM graph intrinsic (measured 0.40×)
 [ ] Any sdk: constraint bump → update this file + CHANGELOG
 [ ] Prefer parity tests over assuming intrinsification quality
 [ ] Do not add a runtime probe for a compile-time API

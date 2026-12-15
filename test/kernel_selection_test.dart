@@ -15,18 +15,30 @@ void main() {
     });
 
     test('backend gate is enabled on the VM and never on dart2js', () {
-      // The test suite runs on the Dart VM, where Int32x4 lowers to real
-      // vector registers.
-      expect(SimdCapability.isDart2js, isFalse);
-      expect(LatticeKernels.simdEnabled, isTrue);
-      expect(LatticeKernels.preferSimd(KernelMode.accelerated), isTrue);
-      expect(LatticeKernels.preferSimd(KernelMode.auto), isTrue);
-      expect(LatticeKernels.preferSimd(KernelMode.simd), isTrue);
+      // Int32x4 lowers to real vector registers on the VM; dart2js
+      // emulates it and is gated off.
+      final web = SimdCapability.isDart2js;
+      expect(SimdCapability.isDart2js, web);
+      expect(LatticeKernels.simdEnabled, web ? isFalse : isTrue);
+      expect(
+        LatticeKernels.preferSimd(KernelMode.accelerated),
+        web ? isFalse : isTrue,
+      );
+      expect(
+        LatticeKernels.preferSimd(KernelMode.auto),
+        web ? isFalse : isTrue,
+      );
+      expect(
+        LatticeKernels.preferSimd(KernelMode.simd),
+        web ? isFalse : isTrue,
+      );
     });
 
     test('per-profile evidence gate matches doc/SIMD.md §4', () {
-      // All four shipped profiles clear the 1.5x engine-level bar: ML-KEM
-      // 2.05x-2.31x, ML-DSA 1.87x-2.12x, FN-DSA 1.51x-1.58x.
+      // All four shipped profiles clear the 1.5x engine-level bar on the
+      // VM: ML-KEM 2.05x-2.31x, ML-DSA 1.87x-2.12x, FN-DSA 1.51x-1.58x.
+      // dart2js never runs the vector kernel.
+      final expected = !SimdCapability.isDart2js;
       for (final ring in <RingParams>[
         RingParams.mlKem,
         RingParams.mlDsa,
@@ -40,7 +52,7 @@ void main() {
               ring,
               inverse: inverse,
             ),
-            isTrue,
+            expected,
             reason: '${ring.name} inverse=$inverse',
           );
         }
@@ -75,6 +87,7 @@ void main() {
     });
 
     test('KernelMode.simd forces the vector kernel, accelerated gates it', () {
+      final expected = !SimdCapability.isDart2js;
       // FN-DSA is the lower-margin profile; simd must still force it.
       expect(
         LatticeKernels.preferSimdNtt(
@@ -82,13 +95,13 @@ void main() {
           RingParams.fnDsa512,
           inverse: true,
         ),
-        isTrue,
+        expected,
       );
       // A toy ring is never in the evidence table, but simd still runs it.
       const toy = RingParams(q: 17, n: 16, name: 'toy');
       expect(
         LatticeKernels.preferSimdNtt(KernelMode.simd, toy, inverse: false),
-        isTrue,
+        expected,
       );
       expect(
         LatticeKernels.preferSimdNtt(

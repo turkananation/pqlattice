@@ -25,9 +25,11 @@ The shipped kernel is a **two-pass stage**, not a fully vectorized butterfly:
 
 Why this split:
 
-- Dart has `Int32x4` `+`, `-`, `>>`, `&`, but **no lane-wise `operator *` on a
-  stable SDK**, and 32-bit wrap would not carry ML-DSA's `q² ≈ 2^46` even if it
-  existed. The multiply half must stay scalar for exact residues.
+- Dart has `Int32x4` `+`, `-`, `>>`, `&`, but lane-wise `operator *` has no
+  VM graph intrinsic yet (it exists on 3.15 dev SDKs and measured 0.40× in the
+  pair-basemul prototype, §4.5), and 32-bit wrap would not carry ML-DSA's
+  `q² ≈ 2^46` even with an intrinsic. The multiply half must stay scalar for
+  exact residues.
 - The add/sub half is the part that maps cleanly to 4 lanes, and it is
   bit-exact by construction: for inputs in `[0, q)` the intermediates satisfy
   `lo + hi ∈ [0, 2q)` and `lo - hi ∈ (-q, q)`, so one branchless conditional
@@ -178,6 +180,33 @@ the pipeline ratio as a per-operation claim.
 - **dart2wasm:** enabled, **unmeasured**. Local Node 20 cannot compile the
   module (`CompileError: unknown type form`), so no web-SIMD speed claim is
   made in either direction.
+
+### 4.5 `Int32x4 *` prototype (ML-KEM pair basemul)
+
+Host: linux x64, 4 CPUs, Dart 3.15.0-210.0.dev, AOT. The forced-SIMD kernel
+(`BasemulSimdInt32x4`) vectorizes only the raw products (each below
+q² < 2^24); the Barrett reduction stays scalar because it needs a 38-bit
+intermediate. Parity is asserted before timing.
+
+| Kernel | ns per call, 3 runs | Ratio |
+| ------ | ------------- | ----: |
+| typed scalar | 2,958 / 2,994 / 2,936 ns | 1.00× |
+| `Int32x4 *` | 7,372 / 7,428 / 7,445 ns | **0.40×** |
+
+Lane cost on the same host (`Int32x4List`, per element, three rounds):
+
+| Op | Round 1 | Round 2 | Round 3 |
+| -- | ------: | ------: | ------: |
+| `*` | 26.04 ns | 23.05 ns | 24.08 ns |
+| `+` | 6.25 ns | 6.86 ns | 7.62 ns |
+| `-` | 8.64 ns | 7.59 ns | 8.29 ns |
+
+The vector form is **0.40×** (2.5× slower) and `*` costs ~3.4× a lane `+`:
+the dev SDK has no `vm:recognized` intrinsic for `Int32x4 *` yet, so it does
+not clear the 1.5× adoption gate. It stays behind an explicit
+`KernelMode.simd`; the default accelerated path keeps the typed scalar
+kernel. Parity is covered by `test/basemul_simd_mul_test.dart` on every
+backend. Re-measure when the intrinsic lands.
 
 ---
 

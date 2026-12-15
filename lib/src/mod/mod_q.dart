@@ -1,5 +1,7 @@
+import '../platform/int_platform.dart';
 import 'barrett_params.dart';
 import 'montgomery_params.dart';
+import 'redc32.dart';
 
 /// Modular arithmetic in \(\mathbb{Z}_q\).
 ///
@@ -82,6 +84,9 @@ final class ModQ {
   static int reduceBarrett(int a, BarrettParams params) {
     if (!params.isReady) return reduce(a, params.q);
     if (a < 0) return reduce(a, params.q);
+    // dart2js: the `a * mu` product exceeds the exact double range, so use
+    // the `%` reference (exact for the documented input bound, < 2^53).
+    if (kWebBitOps) return reduce(a, params.q);
     final q = params.q;
     final quotient = (a * params.mu) >> params.shift;
     var r = a - quotient * q;
@@ -118,6 +123,31 @@ final class ModQ {
     }
     final q = params.q;
     final r = params.r;
+    if (kWebBitOps) {
+      // `r` is a power of two, so `a ~/ r` is exact even when `q * r` is not
+      // representable (ML-DSA: q * 2^32 exceeds 2^53 on the web).
+      if (a ~/ r >= q) {
+        throw ArgumentError.value(
+          a,
+          'a',
+          'montReduce requires 0 <= a < q*2^${params.logR}',
+        );
+      }
+      if (params.logR <= 16) {
+        final t = (a % r) * params.nPrime % r;
+        var u = (a + t * q) ~/ r;
+        final sn = u - q;
+        u = u - (q & ~(sn >> 63));
+        return u + (q & (u >> 63));
+      }
+      if (params.logR == 32) {
+        return montgomeryRedc32Web(a, q, params.nPrime);
+      }
+      throw UnsupportedError(
+        'web montReduce supports logR <= 16 or logR == 32, '
+        'got logR=${params.logR}',
+      );
+    }
     final bound = q * r;
     if (a >= bound) {
       throw ArgumentError.value(

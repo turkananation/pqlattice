@@ -177,7 +177,7 @@ Not all combinations are meaningful (e.g. `reference` mode with Montgomery is co
 |-------|------|------------------|
 | `ntt` | `test/benchmarks/ntt_benchmarks.dart` | Forward / inverse / forward+inverse, allocating + in-place, plain + Montgomery, all 4 profiles |
 | `basemul` | `test/benchmarks/basemul_benchmarks.dart` | Pointwise (ML-DSA/FN-DSA) and mlKemPairs (ML-KEM), allocating + in-place, plain + Montgomery |
-| `reduce` | `test/benchmarks/reduce_benchmarks.dart` | `reduceBarrett` vs `reducePercent` vs `montMul` vs `montReduce`, per modulus; ML-DSA pointwise recipe A/B (`mlDsaPointwiseMod` vs `mlDsaPointwiseDoubleRedc`) |
+| `reduce` | `test/benchmarks/reduce_benchmarks.dart` | `reduceBarrett` vs `reducePercent` vs `montMul` vs `montReduce`, per modulus |
 | `pipeline` | `test/benchmarks/pipeline_benchmarks.dart` | Full NTT→basemul→invNTT, allocating + in-place, plain + Montgomery, all 4 profiles |
 | `simd` | `test/benchmarks/simd_parity_benchmarks.dart` | Split-pass `Int32x4` NTT vs scalar kernel on identical staged lanes, per profile and direction (speed only — parity is the test suite's job) |
 | `polyvec` | `test/benchmarks/polyvec_benchmarks.dart` | PolyVec construct/clone/indexing, PolyMat construct/at/setAt, forwardVec, all 4 profiles + toy rings |

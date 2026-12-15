@@ -31,7 +31,7 @@ half runs as `Int32x4` lanes with branchless canonicalization
 
 That split is deliberate and measured: it needs **no** lane-wise
 `operator *`, only `+`, `-`, `>>`, `&`, and indexed load/store — all present
-in the minimum SDK this package supports (`^3.13.0`). Measured gains are in
+in the minimum SDK this package supports (`^3.15.0-0`). Measured gains are in
 [SIMD.md](SIMD.md) §4.
 
 Upstream `Int32x4 operator *` would let a future **basemul / pointwise**
@@ -51,15 +51,15 @@ butterfly: lane-wise 32-bit low-half multiply is too narrow for ML-DSA's
 | [#62618](https://github.com/dart-lang/sdk/issues/62618) | Richer / predictable SIMD APIs | Load/store, shuffle, blend; quality of life for kernels | **P1 — quality** |
 | [#63471](https://github.com/dart-lang/sdk/issues/63471) | Int8x16 / narrower lanes | Future packing density; not required for current ML-KEM/ML-DSA/FN-DSA i32 paths | **P3 — later** |
 
-### Snapshot (as of 2026-11-13, Dart 3.14.0 stable)
+### Snapshot (as of 2026-12-15, Dart 3.15.0-210.0.dev)
 
 | Capability | Upstream status | `pqlattice` posture |
 |------------|-----------------|---------------------|
 | `Int32x4` `+` `-` `&` `\|` `^` `~` unary `-` | Present, intrinsified | **Used** in the combine pass |
-| Shifts `<<` `>>` `>>>` | `>>` arithmetic present everywhere; `>>>` added in **3.14.0** | Only `>>` is used, so min SDK stays `^3.13.0` |
+| Shifts `<<` `>>` `>>>` | `>>` arithmetic present everywhere; `>>>` added in **3.14.0** | Only `>>` is used |
 | `min` / `max` / `andNot` / compares / `allTrue` / `anyTrue` | Present | Available; not needed by the current kernel |
-| `Int32x4.splat` | Added in **3.14.0** | **Not used** — `Int32x4(q, q, q, q)` keeps min SDK at `^3.13.0` with identical codegen |
-| `Int32x4 operator *` (32-bit wrap) | **Not in 3.14.0.** Present on SDK `main`, targeted at 3.15.0; **no `vm:recognized` graph intrinsic yet**, codegen still tracked under #64170 | Not needed by the NTT combine pass; would enable a future basemul path |
+| `Int32x4.splat` | Added in **3.14.0** | **Not used** — `Int32x4(q, q, q, q)` gives identical codegen |
+| `Int32x4 operator *` (32-bit wrap) | Present in 3.15.0 dev SDKs (verified `3.15.0-210.0.dev`); **no `vm:recognized` graph intrinsic yet**, codegen still tracked under #64170 | Used only in the forced-SIMD ML-KEM pair kernel; measured **0.40×** vs scalar AOT, so not on the default path |
 | Relaxed SIMD / Wasm | Open (#64216) | `v128` via `Int32x4` works on dart2wasm; **enabled but unmeasured** (see §4.3) |
 | AOT vs JIT parity for SIMD | Improvement continues under tracking | Measured AOT only; JIT numbers are variance documentation, never claims |
 
@@ -132,7 +132,7 @@ that is **out of scope** for the first adoption.
 
 | Change | Allowed |
 |--------|---------|
-| Use shifts in Barrett/Montgomery **vector-shaped** code | Yes, if min SDK has them |
+| Use shifts in Barrett/Montgomery **vector-shaped** code | Yes, the SDK constraint has them |
 | Use `min`/`max` for clamp-style helpers | Yes, optional |
 | Change default away from accelerated | **No** |
 | Drop scalar parity tests | **No** |
@@ -188,4 +188,5 @@ On any session that touches SIMD kernels or ACCELERATION/SIMD docs:
 | Date | Note |
 |------|------|
 | 2026-10-27 | Initial register: #64170, #59816, #64216, #62618, #63471. Pairwise mul still open. Shape was 4-wide + scalar mul. |
+| 2026-12-15 | SDK constraint raised to `^3.15.0-0` for `Int32x4 *`. Prototype ML-KEM pair kernel uses lane products; AOT measured **0.40×** vs scalar, so it stays behind `KernelMode.simd`. Web (dart2js) reduction correctness split landed separately. |
 | 2026-11-13 | Split-pass NTT kernels shipped. `operator *` re-scoped from "kernel blocker" to "future basemul only": lane-wise 32-bit wrap cannot carry ML-DSA `q² ≈ 2^46`. 3.14 surface confirmed (`splat`, `>>>`); avoided to keep min SDK `^3.13.0`. dart2js gated off (0.37×); dart2wasm enabled, unmeasured. |
