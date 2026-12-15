@@ -6,6 +6,10 @@
 /// integer audit as E16 — and the structural bounds of the 32-bit-word
 /// Montgomery REDC arrangement (q^2 < 2^46). They do not import production
 /// reduction code, so they stay valid before and after engine changes.
+///
+/// VM-only: the fixtures use the signed 64-bit integer model, which
+/// `dart2js` does not provide.
+@TestOn('vm')
 library;
 
 import 'package:test/test.dart';

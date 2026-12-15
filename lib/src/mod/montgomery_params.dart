@@ -21,8 +21,12 @@ final class MontgomeryParams {
     required this.logR,
   });
 
-  int get rMask => (1 << logR) - 1;
-  int get r => 1 << logR;
+  /// `2^logR - 1`. Built without `1 << logR` when `logR` is 32: `dart2js`
+  /// shifts are 32-bit, so `1 << 32` is zero there.
+  int get rMask => logR >= 32 ? 0xFFFFFFFF : (1 << logR) - 1;
+
+  /// `2^logR`. See [rMask] for the 32-bit backend note.
+  int get r => logR >= 32 ? 4294967296 : 1 << logR;
 
   bool get isReady => nPrime != 0 && r2 != 0 && logR > 0;
 
