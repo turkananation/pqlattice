@@ -183,6 +183,12 @@ Not all combinations are meaningful (e.g. `reference` mode with Montgomery is co
 | `polyvec` | `test/benchmarks/polyvec_benchmarks.dart` | PolyVec construct/clone/indexing, PolyMat construct/at/setAt, forwardVec, all 4 profiles + toy rings |
 | `schoolbook` | `test/benchmarks/schoolbook_benchmarks.dart` | Negacyclic schoolbook product (L0 oracle), toy rings (n=4/8/16) and FIPS profiles at full size |
 
+Standalone probes are not wired into `benchmarks_all.dart`:
+`test/benchmarks/inplace_mont_bench.dart` (allocating vs in-place NTT and
+Barrett vs Montgomery pipelines, all four profiles) and
+`tool/bench/simd_review_repro.dart` (one-shot split-pass SIMD review; not a
+correctness gate).
+
 ### 7.4 CI posture
 
 - Correctness tests (`dart test`) always run — benchmarks do not gate merge.
