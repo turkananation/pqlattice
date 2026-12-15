@@ -33,6 +33,7 @@ Deliver a **correct, pure-Dart lattice math library** with:
 | Analyze clean | `dart analyze` → no issues |
 | Format | `dart format --set-exit-if-changed .` |
 | Tests run | `dart test` → all pass (even if mostly structural) |
+| Web tests | `dart test -p node` → all pass (dart2js 32-bit bit operations) |
 | Public export | `package:pqlattice/pqlattice.dart` exports only intended API |
 | Claims | README and `doc/CLAIM_BOUNDARY.md` agree; no forbidden wording |
 
