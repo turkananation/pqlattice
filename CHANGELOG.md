@@ -38,13 +38,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **ML-DSA `pointwise` and packed `scaleInto` use constant-modulus
+  remainder.** Same canonical residue as the two-REDC product; measured
+  faster on VM AOT (`mlDsaPointwiseMod` vs `mlDsaPointwiseDoubleRedc` in
+  the `reduce` benchmark suite). NTT butterflies stay on REDC.
 - **Basemul hot loops specialize on packed lanes.** `pointwise` and
   `mlKemPairs` call an `Int16List` or `Int32List` callee when the
   polynomials are packed. The reduction recipes are unchanged. A plain
   `List<int>` still runs the same recipe.
 - **`NttEngine` reuses one scratch workspace** across forward and inverse
   calls instead of allocating staged lanes on every transform.
-- **Hot reductions no longer divide.** ML-KEM Barrett uses a sign mask
+- **Hot NTT reductions no longer divide.** ML-KEM Barrett uses a sign mask
   (`r` lands in `[-70, q)`), FN-DSA k=27 uses one mask subtraction, and
   ML-DSA REDC uses one mask subtraction. Residues match `%` on the
   certified bounds.

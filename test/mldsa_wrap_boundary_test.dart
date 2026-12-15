@@ -100,17 +100,22 @@ void main() {
       // operand, so a single REDC returns canonical values (parity-proven).
       const r2 = 2365951;
       final rModQ = (1 << 32) % q;
-      for (var x = 1; x < 16; x++) {
+      // Small values plus the canonical boundary residues: the pointwise
+      // product accepts the full [0, q) input range.
+      for (final x in <int>[1, 2, 3, 7, 15, q >> 1, q - 2, q - 1]) {
         final toMontX = redc((x * r2) % q);
         expect(toMontX, (x * rModQ) % q, reason: 'toMont via REDC, x=$x');
+        // Reduce x² before multiplying by R: x²·R overflows 64 bits at the
+        // boundary residues even though each REDC input stays below q².
+        final x2 = (x * x) % q;
         expect(
           redc(toMontX * toMontX),
-          (x * x * rModQ) % q,
+          (x2 * rModQ) % q,
           reason: 'Mont-form x^2, x=$x',
         );
         expect(
           redc(redc(toMontX * toMontX)),
-          (x * x) % q,
+          x2,
           reason: 'canonical x^2 via double REDC, x=$x',
         );
       }
